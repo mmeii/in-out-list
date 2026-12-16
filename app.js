@@ -501,6 +501,7 @@ const suggest = () => {
 
 const update = () => {
   document.querySelector(`input[name="theme"][value="${theme}"]`).checked = true;
+  $('theme-name').textContent = THEMES[theme].name;
   suggest();
   draw();
   overlay();
@@ -542,8 +543,10 @@ document.querySelectorAll('input[name="format"]').forEach((input) => input.addEv
 $('remix').addEventListener('click', () => {
   remember();
   seed++;
+  // The next color each time, so five taps show them all.
+  theme = (theme + 1) % THEMES.length;
   update();
-  say('New look');
+  say(`New look: ${THEMES[theme].name}`);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     canvas.animate({ rotate: ['0deg', '-2deg', '1.5deg', '0deg'], scale: [1, 0.97, 1.01, 1] }, 320);
   }

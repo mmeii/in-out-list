@@ -18,7 +18,7 @@ h1 span { color: #d9482b; }
 header p { margin: 6px 0 0; font-weight: 500; }
 
 main { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 32px; }
-.stage { --ratio: 0.5625; --tall: max(300px, 100svh - 318px); display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(420px, 100%, var(--tall) * var(--ratio)); min-width: min(272px, 100%); }
+.stage { --ratio: 0.5625; --tall: max(300px, 100svh - 340px); display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(420px, 100%, var(--tall) * var(--ratio)); min-width: min(272px, 100%); }
 .stage:has([value='post']:checked) { --ratio: 0.8; }
 /* Sized by height too, so the image and its buttons fit on one screen. */
 .board { position: relative; width: min(100%, var(--tall) * var(--ratio)); }
@@ -72,7 +72,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, fieldset inpu
 #borrowed button { padding: 2px 10px; font-size: 0.85rem; box-shadow: none; }
 #themes { gap: 10px; }
 #themes span { width: 36px; height: 36px; padding: 0; border: 2px solid #2b2420; }
-#themes input:checked + span { box-shadow: 0 0 0 3px #e9dfc8, 0 0 0 6px #2b2420; }
+#themes span { transition: scale 0.2s; }
+/* The chosen color is bigger, ringed and ticked. */
+#themes input:checked + span { scale: 1.2; box-shadow: 0 0 0 3px #e9dfc8, 0 0 0 6px #2b2420; }
+#themes input:checked + span::after { content: '✓'; display: block; font: 800 1.1rem/32px system-ui, sans-serif; text-align: center; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+#theme-name { margin: -4px 0 -6px; font-size: 0.85rem; font-weight: 700; }
 #themes input:focus-visible + span { outline: 3px solid #d9482b; outline-offset: 8px; }
 #copy { flex: none; }
 .noscript { text-align: center; font-weight: 700; }
@@ -97,8 +101,8 @@ dialog::backdrop { background: rgba(30, 20, 15, 0.75); }
   main { display: grid; grid-template-columns: auto minmax(0, 600px); grid-template-rows: auto 1fr; justify-content: center; column-gap: 32px; row-gap: 16px; }
   header { grid-column: 2; grid-row: 1; margin: 0; }
   h1 { font-size: 3rem; }
-  .stage { --tall: max(300px, 100svh - 232px); grid-column: 1; grid-row: 1 / 3; width: clamp(300px, var(--tall) * var(--ratio), 440px); }
-  .board { --tall: max(300px, 100svh - 232px); width: 100%; }
+  .stage { --tall: max(300px, 100svh - 254px); grid-column: 1; grid-row: 1 / 3; width: clamp(300px, var(--tall) * var(--ratio), 440px); }
+  .board { --tall: max(300px, 100svh - 254px); width: 100%; }
   .panel { grid-column: 2; grid-row: 2; align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto auto auto; width: 100%; gap: 16px; }
   .panel section { display: flex; flex-direction: column; min-width: 0; }
   .panel textarea { flex: 1; }
