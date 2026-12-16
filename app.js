@@ -58,7 +58,10 @@ const THEMES = [
   { name: 'Butter', paper: '#fbe9a6', in: '#fffdf3', out: '#d9e8fb', tape: '#ffffff', ai: '#c93d22', ao: '#2f5fc4', pop: ['#ff6b4a', '#4a86e8', '#ffb000'] },
   { name: 'Blueberry milk', paper: '#c8d4f5', in: '#fdfbff', out: '#e7dcff', tape: '#ffe08a', ai: '#3d4fc4', ao: '#8a3fb5', pop: ['#ff7aa8', '#ffd04d', '#6c7cf0'] },
   { name: 'After dark', paper: '#17151f', in: '#e4ffb0', out: '#ffc2dd', tape: '#8b84a8', ai: '#3f6b12', ao: '#b0175e', pop: ['#c6ff4a', '#ff6fb5', '#7ad7ff'], light: true },
+  // Screen approximation of Pantone 14-4812, the 2027 color of the year.
+  { name: 'Aqua Splash', paper: '#bfe8e8', fade: ['#85ced1', '#d9f1e8', '#ffd9cf'], in: '#f1fffc', out: '#fff4f0', tape: '#fff1a8', ai: '#0e6a6f', ao: '#a8321c', pop: ['#ff7a66', '#ffd24d', '#12868d'] },
 ];
+const AQUA = THEMES.length - 1; // the starting color
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('card');
@@ -76,7 +79,7 @@ const format = () => document.querySelector('input[name="format"]:checked').valu
 const lines = (list) => boxes[list].value.split('\n').map((line) => line.trim()).filter(Boolean);
 
 let seed = 0; // picks the tilt and stickers
-let theme = 0; // picks the colors
+let theme = AQUA; // picks the colors
 boxes.in.value = EXAMPLE.in;
 boxes.out.value = EXAMPLE.out;
 try {
@@ -87,7 +90,7 @@ try {
   boxes.in.value = restored('in');
   boxes.out.value = restored('out');
   seed = Number(saved.seed) || 0;
-  theme = THEMES[saved.theme] ? Number(saved.theme) : 0;
+  theme = THEMES[saved.theme] && (saved.v === 2 || saved.theme) ? Number(saved.theme) : AQUA;
   if (saved.format === 'post') document.querySelector('input[value="post"]').checked = true;
 } catch {
   // Saved list is unreadable or storage is blocked: start fresh.
@@ -96,7 +99,7 @@ try {
 const save = () => {
   if (borrowed) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ name: nameBox.value, in: boxes.in.value, out: boxes.out.value, seed, theme, format: format() }));
+    localStorage.setItem(KEY, JSON.stringify({ name: nameBox.value, in: boxes.in.value, out: boxes.out.value, seed, theme, format: format(), v: 2 }));
   } catch {
     // Storage is blocked: the list still works, it just isn't remembered.
   }
@@ -226,25 +229,28 @@ const tape = (x, y, angle, color) => {
   ctx.restore();
 };
 
-const HEADING = 196; // room above a note's first item
-const FOOT = 28;
+// Set by draw() to suit how much there is to fit.
+let HEADING = 196; // room above a note's first item
+let FOOT = 28;
+let LEAD = 0.12; // space between ideas, as a share of the writing size
+let LARGEST = 66;
 
 // The largest handwriting at which both notes fit.
 const fit = (items, width, room, stacked) => {
   // First choose a size that keeps every idea on one line. Very long ones may still wrap.
   let fallback;
   // Capped so short lists don't turn into shouting: notes side by side in a post are half as wide.
-  for (let font = stacked ? 66 : 50; ; font -= 2) {
+  for (let font = LARGEST; ; font -= 2) {
     ctx.font = `500 ${font}px ${HAND}`;
-    const wrapped = items.map((list) => list.map((item) => balance(item, width - 120 - MARK)));
+    const wrapped = items.map((list) => list.map((item) => balance(item, width - 90 - MARK)));
     // A note is never shorter than three lines, so a new list still looks like a note.
-    const height = (list) => HEADING + FOOT + Math.max(3 * font * 1.22, list.reduce((sum, item) => sum + item.length * font * 1.1 + font * 0.12, 0));
+    const height = (list) => HEADING + FOOT + Math.max(3 * font * 1.22, list.reduce((sum, item) => sum + item.length * font * 1.1 + font * LEAD, 0));
     const heights = wrapped.map(height);
     const total = stacked ? heights[0] + heights[1] : Math.max(...heights);
     const fits = { font, wrapped, heights: stacked ? heights : heights.map(() => total) };
     // A word is only ever split if it is too long even at the smallest size.
     // Text with no spaces (Chinese, say) is allowed to break, or it would shrink the whole list.
-    const room1 = width - 120 - MARK;
+    const room1 = width - 90 - MARK;
     const whole = items.flat().every((item) => item.split(/\s+/).every((word) => {
       const size = ctx.measureText(word).width;
       return size <= room1 || (size * 40) / font > room1;
@@ -287,17 +293,19 @@ const note = (list, { x, y, width, height, angle, font, wrapped, ghost }, colors
   // The label.
   const title = list === 'in' ? 'IN' : 'OUT';
   ctx.textAlign = 'center';
-  ctx.font = `800 84px ${HEAD}`;
+  const small = HEADING < 180;
+  const pill = small ? 92 : 116;
+  ctx.font = `800 ${small ? 64 : 84}px ${HEAD}`;
   const wide = ctx.measureText(title).width + 90;
   ctx.save();
-  ctx.translate(0, -height / 2 + 112);
+  ctx.translate(0, -height / 2 + (small ? 84 : 112));
   ctx.rotate(-0.03);
   ctx.fillStyle = accent;
   ctx.beginPath();
-  ctx.roundRect(-wide / 2, -60, wide, 116, 58);
+  ctx.roundRect(-wide / 2, -pill / 2 - 2, wide, pill, pill / 2);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(title, 0, 28);
+  ctx.fillText(title, 0, small ? 21 : 28);
   ctx.restore();
 
   // The ideas line up on the left, and the whole block sits in the middle.
@@ -306,7 +314,7 @@ const note = (list, { x, y, width, height, angle, font, wrapped, ghost }, colors
   let top = -height / 2 + HEADING;
   ctx.textAlign = 'left';
   wrapped.forEach((item, index) => {
-    const tall = item.length * font * 1.1 + font * 0.12;
+    const tall = item.length * font * 1.1 + font * LEAD;
     ctx.globalAlpha = ghost ? 0.38 : 1;
     if (!(ghost && exporting)) {
       ctx.fillStyle = accent;
@@ -336,6 +344,10 @@ const draw = () => {
 
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = colors.paper;
+  if (colors.fade) {
+    ctx.fillStyle = ctx.createLinearGradient(0, 0, 0, H);
+    colors.fade.forEach((color, i) => ctx.fillStyle.addColorStop([0, 0.55, 1][i], color));
+  }
   ctx.fillRect(0, 0, W, H);
   // Dotted journal paper.
   ctx.fillStyle = colors.light ? 'rgba(255, 255, 255, 0.14)' : 'rgba(70, 50, 30, 0.17)';
@@ -343,52 +355,67 @@ const draw = () => {
     for (let x = 18; x < W; x += 36) ctx.fillRect(x, y, 4, 4);
   }
 
-  // Stories keep the top and bottom clear for the app's own buttons.
-  const head = story ? 150 : 30;
   const name = nameBox.value.trim();
+  const ghosts = ['in', 'out'].map((list) => !lines(list).length);
+  const items = ['in', 'out'].map((list, i) => (ghosts[i] ? GHOSTS[list] : lines(list).slice(0, MOST)));
+  const total = items[0].length + items[1].length;
+  const longest = Math.max(items[0].length, items[1].length);
+
+  // Long lists get a smaller heading and tighter notes, so the writing stays readable.
+  // A post stacks its notes while the lists are short, and puts them side by side after that.
+  const stacked = story || longest <= 5;
+  const compact = story ? total > 9 : true;
+  HEADING = compact ? 140 : 196;
+  FOOT = compact ? 20 : 28;
+  LEAD = total <= 8 && story ? 0.34 : 0.12;
+  LARGEST = story ? (total <= 8 ? 72 : 56) : 54;
+
+  // Stories keep the top and bottom clear for the app's own buttons.
+  const head = story ? (compact ? 80 : 150) : 6;
+  const size = story ? (compact ? 220 : 300) : 170;
+  const year = head + (story ? (compact ? 300 : 370) : 236);
   ctx.save();
   ctx.translate(W / 2, head + 70);
   ctx.rotate(-0.05);
   ctx.textAlign = 'center';
   ctx.fillStyle = ink;
-  ctx.font = `700 72px ${HAND}`;
+  ctx.font = `700 ${story ? 72 : 56}px ${HAND}`;
   ctx.fillText(name ? `${name}’s official` : 'my official', -60, 0, 640);
   ctx.restore();
   ctx.textAlign = 'center';
   ctx.fillStyle = ink;
-  ctx.font = `800 ${story ? 300 : 220}px ${HEAD}`;
-  ctx.fillText('2027', W / 2, head + (story ? 370 : 290));
+  ctx.font = `800 ${size}px ${HEAD}`;
+  ctx.fillText('2027', W / 2, year);
 
-  const ghosts = ['in', 'out'].map((list) => !lines(list).length);
-  const items = ['in', 'out'].map((list, i) => (ghosts[i] ? GHOSTS[list] : lines(list).slice(0, MOST)));
-  const top = story ? 620 : 405;
-  const bottom = story ? 1725 : 1255;
-  const gap = story ? 44 : 0;
-  const width = story ? 810 : 494;
-  const { font, wrapped, heights } = fit(items, width, bottom - top - gap, story);
-  const spare = bottom - top - gap - (story ? heights[0] + heights[1] : Math.max(...heights));
-  const start = top + Math.max(spare, 0) / 2;
-  const places = story
-    ? [{ x: 70, y: start }, { x: W - 70 - width, y: start + heights[0] + gap }]
-    : [{ x: 36, y: start }, { x: W - 36 - width, y: start + 30 }];
+  const top = year + (story ? (compact ? 45 : 90) : 34);
+  const bottom = story ? (compact ? 1770 : 1725) : 1272;
+  const gap = stacked ? (compact ? 24 : 44) : 0;
+  const width = stacked ? (story ? (compact ? 900 : 810) : 780) : 516;
+  const { font, wrapped, heights } = fit(items, width, bottom - top - gap, stacked);
+  const used = stacked ? heights[0] + heights[1] : Math.max(...heights);
+  const start = top + Math.max(bottom - top - gap - used, 0) / 2;
+  const inset = (W - width) / 2 - (stacked && !compact ? 65 : stacked ? 24 : 0);
+  const places = stacked
+    ? [{ x: Math.max(inset, 30), y: start }, { x: W - width - Math.max(inset, 30), y: start + heights[0] + gap }]
+    : [{ x: 16, y: start }, { x: W - 16 - width, y: start + 12 }];
   ['in', 'out'].forEach((list, i) => {
-    note(list, { ...places[i], width, height: heights[i], angle: (i ? 1 : -1) * tilt(), font, wrapped: wrapped[i], ghost: ghosts[i] }, colors);
+    note(list, { ...places[i], width, height: heights[i], angle: (i ? 1 : -1) * tilt() * (compact ? 0.5 : 1), font, wrapped: wrapped[i], ghost: ghosts[i] }, colors);
   });
 
   const kinds = ['star', 'heart', 'flower', 'sparkle'];
   const first = Math.floor(random() * kinds.length);
   // Only the margins, so a sticker never hides an item.
-  const places2 = story
-    ? [[930, head + 90, 70], [120, head + 250, 48], [955, places[0].y + heights[0] / 2, 74], [125, places[1].y + heights[1] / 2, 74]]
-    : [[945, 120, 66], [130, 250, 52], [75, H - 62, 34], [1005, H - 62, 34]];
-  places2.forEach(([x, y, r], i) => {
+  let stickers = [[945, 100, 62], [135, 200, 48], [70, H - 46, 30], [1010, H - 46, 30]];
+  if (story && !compact) stickers = [[930, head + 90, 70], [120, head + 250, 48], [960, places[0].y + heights[0] / 2, 70], [115, places[1].y + heights[1] / 2, 70]];
+  else if (story) stickers = [[930, head + 90, 70], [130, head + 230, 48], [90, H - 110, 44], [990, H - 110, 44]];
+  stickers.forEach(([x, y, r], i) => {
     sticker(kinds[(first + i) % kinds.length], x, y, r, colors.pop[i % colors.pop.length], (random() - 0.5) * 0.7);
   });
 
   ctx.textAlign = 'center';
   ctx.fillStyle = ink;
   ctx.font = `700 34px ${SANS}`;
-  ctx.fillText('make yours at insandouts.iammei.com', W / 2, H - (story ? 100 : 28));
+  ctx.fillText('make yours at insandouts.iammei.com', W / 2, H - (story ? (compact ? 80 : 100) : 28));
 
   const spoken = (list) => lines(list).slice(0, MOST).join(', ') || 'nothing yet';
   canvas.setAttribute('aria-label', `Your 2027 list. In: ${spoken('in')}. Out: ${spoken('out')}.`);
@@ -474,7 +501,7 @@ const tall = matchMedia('(min-height: 800px)');
 // Both boxes are as tall as the longer list, including lines that wrap on a narrow screen.
 const size = () => {
   const both = Object.values(boxes);
-  const rows = Math.min(Math.max(3, ...both.map((box) => box.value.split('\n').length)), MOST);
+  const rows = Math.min(Math.max(wide.matches ? 5 : 3, ...both.map((box) => box.value.split('\n').length)), MOST);
   both.forEach((box) => {
     box.rows = rows;
     box.style.minHeight = '';
@@ -522,9 +549,12 @@ const update = () => {
   const look = THEMES[theme];
   const root = document.documentElement.style;
   root.setProperty('--page', look.paper);
+  root.setProperty('--fade', look.fade ? `linear-gradient(160deg, ${look.fade[0]}, ${look.fade[1]} 55%, ${look.fade[2]})` : 'none');
   root.setProperty('--page-ink', look.light ? '#fff6ee' : INK);
   root.setProperty('--dots', look.light ? 'rgba(255, 255, 255, 0.14)' : 'rgba(70, 50, 30, 0.18)');
   root.setProperty('--accent', look.light ? look.pop[2] : look.ao);
+  root.setProperty('--primary', look.light ? '#fff6ee' : INK);
+  root.setProperty('--primary-ink', look.light ? INK : '#ffffff');
   root.setProperty('--note-in', look.in);
   root.setProperty('--note-out', look.out);
   document.querySelector('meta[name="theme-color"]').content = look.paper;
@@ -535,6 +565,7 @@ const update = () => {
   const empty = !lines('in').length && !lines('out').length;
   $('download').disabled = $('share').disabled = empty;
   $('undo').hidden = !past.length;
+  $('more').hidden = ['in', 'out'].every((list) => lines(list).length >= MOST);
   save();
 };
 
@@ -583,7 +614,7 @@ $('clear').addEventListener('click', () => {
   boxes.in.value = '';
   boxes.out.value = '';
   update();
-  boxes.in.focus();
+  if (matchMedia('(pointer: fine)').matches) boxes.in.focus();
   say('Cleared. Undo brings it back.');
 });
 $('undo').addEventListener('click', undo);
@@ -732,12 +763,12 @@ if (navigator.canShare?.({ files: [new File([], 'x.png', { type: 'image/png' })]
 }
 
 $('themes').append(
-  ...THEMES.map(({ name, paper, in: note }, i) => {
+  ...THEMES.map(({ name, paper, fade, in: note }, i) => {
     const label = document.createElement('label');
     label.title = name;
     label.innerHTML = `<input type="radio" name="theme" value="${i}" /><span></span>`;
     label.firstChild.setAttribute('aria-label', name);
-    label.lastChild.style.background = `linear-gradient(135deg, ${paper} 50%, ${note} 50%)`;
+    label.lastChild.style.background = fade ? `linear-gradient(135deg, ${fade.join(', ')})` : `linear-gradient(135deg, ${paper} 50%, ${note} 50%)`;
     label.firstChild.addEventListener('change', () => {
       remember();
       theme = i;
@@ -747,6 +778,7 @@ $('themes').append(
     return label;
   }),
 );
+$('themes').querySelector('label:last-child input').closest('label').style.order = -1;
 
 // Browsers may show a focus ring after a click on a color or size, so note how it was picked.
 document.addEventListener('pointerdown', () => document.body.classList.add('pointer'));
