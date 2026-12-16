@@ -25,14 +25,14 @@
     <script src="app.js" defer></script>
   </head>
   <body>
-    <noscript><p class="noscript">This list maker needs JavaScript to draw your image.</p></noscript>
     <a class="back" href="https://iammei.com/">← More from Mei</a>
-    <header>
-      <h1>2027 ins <span>&amp;</span> outs</h1>
-      <p>Tap an idea on the page to swap it, or write your own.</p>
-    </header>
+    <noscript><p class="noscript">This list maker needs JavaScript to draw your image.</p></noscript>
 
     <main>
+      <header>
+        <h1>2027 ins <span>&amp;</span> outs</h1>
+        <p>Tap an idea on the page to swap it, or write your own.</p>
+      </header>
       <div class="stage">
         <div class="board">
           <canvas id="card" width="1080" height="1920" role="img"></canvas>
@@ -54,13 +54,13 @@
       <form id="form" class="panel" aria-label="Edit your list">
         <section data-list="in">
           <div class="row"><label for="in">in <span aria-hidden="true">♡</span></label><span class="count" id="in-count"></span></div>
-          <textarea id="in" rows="6" aria-describedby="in-count how" placeholder="One per line"></textarea>
+          <textarea id="in" rows="6" aria-describedby="in-count how" placeholder="Type here, or tap a + idea"></textarea>
           <div class="chips" role="group" aria-label="Ideas for In"></div>
         </section>
 
         <section data-list="out">
           <div class="row"><label for="out">out <span aria-hidden="true">✗</span></label><span class="count" id="out-count"></span></div>
-          <textarea id="out" rows="6" aria-describedby="out-count how" placeholder="One per line"></textarea>
+          <textarea id="out" rows="6" aria-describedby="out-count how" placeholder="Type here, or tap a + idea"></textarea>
           <div class="chips" role="group" aria-label="Ideas for Out"></div>
         </section>
 
@@ -70,7 +70,7 @@
 
         <div class="buttons">
           <button type="button" id="more">More ideas</button>
-          <button type="button" id="clear">Start blank</button>
+          <button type="button" id="clear">Clear all</button>
         </div>
         <button type="button" id="copy">🔗 Send this maker to a friend</button>
         <p class="note" id="how">One idea per line, up to 8 a side. Saved only on your device.</p>

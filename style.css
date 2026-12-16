@@ -10,16 +10,20 @@ body {
 }
 .back { color: inherit; font-weight: 700; text-decoration: none; }
 .back:hover { text-decoration: underline; }
-header { text-align: center; margin: 8px 0 20px; }
+body { position: relative; padding-top: 52px; }
+header { width: 100%; text-align: center; margin-bottom: -12px; }
+.back { position: absolute; top: 14px; left: clamp(16px, 4vw, 40px); }
 h1 { margin: 0; font: 400 clamp(2.4rem, 8vw, 4rem)/1.1 'Anton', Impact, sans-serif; text-transform: uppercase; }
 h1 span { color: #d9482b; }
 header p { margin: 4px 0 0; font: 700 1.45rem/1.2 'Caveat', cursive; }
 
 main { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 32px; }
-.stage { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(420px, 100%); }
+.stage { --ratio: 0.5625; --tall: max(300px, 100svh - 270px); display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(420px, 100%, var(--tall) * var(--ratio)); min-width: min(272px, 100%); }
+.stage:has([value='post']:checked) { --ratio: 0.8; }
 /* Sized by height too, so the image and its buttons fit on one screen. */
-.board { --ratio: 0.5625; --tall: max(300px, 100svh - 270px); position: relative; width: min(100%, var(--tall) * var(--ratio)); }
-.board[data-format='post'] { --ratio: 0.8; }
+.board { position: relative; width: min(100%, var(--tall) * var(--ratio)); }
+/* Screens with room to spare: the image is as wide as the buttons under it. */
+@media (min-height: 760px) { .board { width: 100%; } }
 canvas { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 18px 40px rgba(60, 40, 20, 0.3); }
 #taps button { position: absolute; min-width: 0; padding: 0; translate: -50% -50%; background: none; border: 0; border-radius: 6px; box-shadow: none; touch-action: manipulation; }
 #taps button:hover { background: rgba(255, 255, 255, 0.35); }
@@ -47,8 +51,11 @@ fieldset span { display: block; padding: 7px 16px; border-radius: 99px; border: 
 fieldset input:checked + span { border-color: #2b2420; background: #fffaf0; }
 
 .buttons { display: flex; gap: 10px; }
-button { flex: 1; padding: 11px 16px; font: 700 1rem 'DM Sans', system-ui, sans-serif; color: #2b2420; background: #fffaf0; border: 2px solid #2b2420; border-radius: 99px; box-shadow: 0 4px 0 #2b2420; cursor: pointer; }
-button:active { translate: 0 3px; box-shadow: 0 1px 0 #2b2420; }
+.stage .buttons { gap: 8px; }
+.stage .buttons button { padding-inline: 8px; }
+button { flex: 1; white-space: nowrap; padding: 11px 16px; font: 700 1rem 'DM Sans', system-ui, sans-serif; color: #2b2420; background: #fffaf0; border: 2px solid #2b2420; border-radius: 99px; box-shadow: 0 4px 0 #2b2420; cursor: pointer; }
+button:disabled { opacity: 0.4; cursor: default; translate: none; }
+button:active:enabled { translate: 0 3px; box-shadow: 0 1px 0 #2b2420; }
 button[hidden] { display: none; }
 button.primary { flex: 1.5; background: #2b2420; color: #fff; box-shadow: 0 4px 0 #d9482b; }
 .chips button { flex: none; min-height: 36px; padding: 4px 12px; font-size: 0.85rem; border-width: 1px; box-shadow: none; }
@@ -72,13 +79,21 @@ dialog::backdrop { background: rgba(30, 20, 15, 0.75); }
   .stage button { padding-inline: 8px; }
   .panel { padding: 16px; }
 }
-/* Side by side only when both columns really fit. */
+/* Wide screens: the title and editor sit beside the image, top and bottom level with it. */
 @media (min-width: 960px) {
-  .stage { position: sticky; top: 16px; }
-  .board { --tall: max(300px, 100svh - 290px); }
-  .jump { display: none; }
-  header { margin-bottom: 14px; }
+  /* Centred in tall windows. */
+  body { display: flex; flex-direction: column; justify-content: center; padding-block: 52px 16px; }
+  main { display: grid; grid-template-columns: auto minmax(0, 600px); grid-template-rows: auto 1fr; justify-content: center; column-gap: 32px; row-gap: 16px; }
+  header { grid-column: 2; grid-row: 1; margin: 0; }
   h1 { font-size: 3rem; }
+  .stage { --tall: max(300px, 100svh - 186px); grid-column: 1; grid-row: 1 / 3; width: clamp(300px, var(--tall) * var(--ratio), 440px); }
+  .board { --tall: max(300px, 100svh - 186px); width: 100%; }
+  .panel { grid-column: 2; grid-row: 2; align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto auto auto; width: 100%; gap: 16px; }
+  .panel section { display: flex; flex-direction: column; min-width: 0; }
+  .panel textarea { flex: 1; }
+  .panel .field, .panel .buttons { align-self: end; }
+  #copy, .note { grid-column: 1 / -1; }
+  .jump { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

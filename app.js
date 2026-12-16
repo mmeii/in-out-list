@@ -104,6 +104,10 @@ const balance = (text, width) => {
   return wrap(text, narrow);
 };
 
+// Faint prompts shown on an empty note. They are never part of the saved image.
+const GHOSTS = { in: ['your first in…', 'and another…', 'one more…'], out: ['your first out…', 'and another…', 'one more…'] };
+let exporting = false;
+
 // Where each item landed, so a tap on the image can find it.
 let spots = [];
 
@@ -181,7 +185,7 @@ const tape = (x, y, angle, color) => {
   ctx.restore();
 };
 
-const HEADING = 148; // room above a note's first item
+const HEADING = 168; // room above a note's first item
 const FOOT = 28;
 
 // The largest handwriting at which both notes fit.
@@ -189,14 +193,15 @@ const fit = (items, width, room, stacked) => {
   for (let font = 66; ; font -= 2) {
     ctx.font = `700 ${font}px ${HAND}`;
     const wrapped = items.map((list) => list.map((item) => balance(item, width - 70)));
-    const height = (list) => HEADING + FOOT + list.reduce((sum, item) => sum + item.length * font * 0.95 + font * 0.12, 0);
+    // A note is never shorter than three lines, so a new list still looks like a note.
+    const height = (list) => HEADING + FOOT + Math.max(3 * font * 1.07, list.reduce((sum, item) => sum + item.length * font * 0.95 + font * 0.12, 0));
     const heights = wrapped.map(height);
     const total = stacked ? heights[0] + heights[1] : Math.max(...heights);
     if (font <= 28 || total <= room) return { font, wrapped, heights };
   }
 };
 
-const note = (list, { x, y, width, height, angle, font, wrapped }, colors) => {
+const note = (list, { x, y, width, height, angle, font, wrapped, ghost }, colors) => {
   ctx.save();
   ctx.translate(x + width / 2, y + height / 2);
   ctx.rotate(angle);
@@ -215,7 +220,9 @@ const note = (list, { x, y, width, height, angle, font, wrapped }, colors) => {
   let top = -height / 2 + HEADING;
   wrapped.forEach((item, index) => {
     const tall = item.length * font * 0.95 + font * 0.12;
-    item.forEach((line, i) => ctx.fillText(line, 0, top + font * 0.8 + i * font * 0.95));
+    ctx.globalAlpha = ghost ? 0.38 : 1;
+    if (!(ghost && exporting)) item.forEach((line, i) => ctx.fillText(line, 0, top + font * 0.8 + i * font * 0.95));
+    ctx.globalAlpha = 1;
     spots.push({ list, index, matrix: ctx.getTransform(), left: -width / 2, top, width, height: tall });
     top += tall;
   });
@@ -260,7 +267,8 @@ const draw = () => {
   ctx.font = `${story ? 300 : 220}px ${HEAD}`;
   ctx.fillText('2027', W / 2, head + (story ? 370 : 290));
 
-  const items = ['in', 'out'].map((list) => lines(list).slice(0, MOST));
+  const ghosts = ['in', 'out'].map((list) => !lines(list).length);
+  const items = ['in', 'out'].map((list, i) => (ghosts[i] ? GHOSTS[list] : lines(list).slice(0, MOST)));
   const top = story ? 615 : 385;
   const bottom = story ? 1725 : 1270;
   const gap = story ? 54 : 0;
@@ -272,7 +280,7 @@ const draw = () => {
     ? [{ x: 70, y: start }, { x: W - 70 - width, y: start + heights[0] + gap }]
     : [{ x: 36, y: start }, { x: W - 36 - width, y: start + 30 }];
   ['in', 'out'].forEach((list, i) => {
-    note(list, { ...places[i], width, height: heights[i], angle: (i ? 1 : -1) * tilt(), font, wrapped: wrapped[i] }, colors);
+    note(list, { ...places[i], width, height: heights[i], angle: (i ? 1 : -1) * tilt(), font, wrapped: wrapped[i], ghost: ghosts[i] }, colors);
   });
 
   const kinds = ['star', 'heart', 'flower', 'sparkle'];
@@ -336,18 +344,23 @@ const overlay = () => {
       + `width:${(width / canvas.width) * 100}%;height:${(height / canvas.height) * 100}%;rotate:${Math.atan2(matrix.b, matrix.a)}rad`;
     const text = lines(list)[index];
     const where = list === 'in' ? 'In' : 'Out';
-    button.setAttribute('aria-label', IDEAS[list].includes(text) ? `${where}: ${text}. Swap for another idea` : `${where}: ${text}. Edit`);
+    button.setAttribute('aria-label', !text ? `Add to your ${where} list` : IDEAS[list].includes(text) ? `${where}: ${text}. Swap for another idea` : `${where}: ${text}. Edit`);
   });
 };
 
+const wide = matchMedia('(min-width: 960px)');
+const tall = matchMedia('(min-height: 800px)');
 let page = 0;
 const suggest = () => {
   for (const list of ['in', 'out']) {
     const section = document.querySelector(`[data-list="${list}"]`);
     const taken = lines(list);
     const spare = IDEAS[list].filter((idea) => !taken.includes(idea));
-    const start = spare.length ? (page * 3) % spare.length : 0;
-    const shown = taken.length < MOST ? [...spare.slice(start), ...spare.slice(0, start)].slice(0, 3) : [];
+    const start = spare.length ? (page * 4) % spare.length : 0;
+    // More ideas when a list is empty, or when there is room beside the image.
+    // Short desktop windows get two, so the editor stays level with the image.
+    const many = wide.matches && !tall.matches ? 2 : !taken.length ? 6 : wide.matches ? 4 : 2;
+    const shown = taken.length < MOST ? [...spare.slice(start), ...spare.slice(0, start)].slice(0, many) : [];
     section.querySelector('.chips').replaceChildren(
       ...shown.map((idea) => {
         const chip = document.createElement('button');
@@ -364,6 +377,8 @@ const suggest = () => {
     );
     const count = taken.length > MOST ? `Only the first ${MOST} fit` : `${taken.length} of ${MOST}`;
     section.querySelector('.count').textContent = count;
+    // Each box is as tall as its list, so there is no empty space to scroll past.
+    boxes[list].rows = Math.min(Math.max(boxes[list].value.split('\n').length, 3), MOST);
   }
 };
 
@@ -371,6 +386,9 @@ const update = () => {
   suggest();
   draw();
   overlay();
+  // Nothing to post yet, so nothing to download.
+  const empty = !lines('in').length && !lines('out').length;
+  $('download').disabled = $('share').disabled = empty;
   save();
 };
 
@@ -420,11 +438,22 @@ $('more').addEventListener('click', () => {
   suggest();
 });
 
+// Runs `take` on the image without the faint prompts, then puts them back.
+const clean = (take) => {
+  exporting = true;
+  draw();
+  take();
+  exporting = false;
+  draw();
+};
+
 const picture = () =>
   new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob ? resolve(new File([blob], '2027-in-and-out.png', { type: 'image/png' })) : reject()),
-      'image/png',
+    clean(() =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(new File([blob], '2027-in-and-out.png', { type: 'image/png' })) : reject()),
+        'image/png',
+      ),
     ),
   );
 
@@ -433,7 +462,7 @@ const inApp = /Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview|Line\//i.t
 
 $('download').addEventListener('click', async () => {
   if (inApp) {
-    $('saved').src = canvas.toDataURL('image/png');
+    clean(() => ($('saved').src = canvas.toDataURL('image/png')));
     return $('save').showModal();
   }
   const link = document.createElement('a');
@@ -478,5 +507,7 @@ const redraw = () => {
   overlay();
 };
 document.fonts.addEventListener('loadingdone', redraw);
+wide.addEventListener('change', suggest);
+tall.addEventListener('change', suggest);
 Promise.all([`300px ${HEAD}`, `700 60px ${HAND}`, `700 34px ${SANS}`].map((font) => document.fonts.load(font)))
   .then(redraw, () => {});
