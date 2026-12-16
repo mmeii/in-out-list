@@ -190,6 +190,8 @@ const FOOT = 28;
 
 // The largest handwriting at which both notes fit.
 const fit = (items, width, room, stacked) => {
+  // First choose a size that keeps every idea on one line. Very long ones may still wrap.
+  let fallback;
   for (let font = 66; ; font -= 2) {
     ctx.font = `700 ${font}px ${HAND}`;
     const wrapped = items.map((list) => list.map((item) => balance(item, width - 70)));
@@ -197,7 +199,13 @@ const fit = (items, width, room, stacked) => {
     const height = (list) => HEADING + FOOT + Math.max(3 * font * 1.07, list.reduce((sum, item) => sum + item.length * font * 0.95 + font * 0.12, 0));
     const heights = wrapped.map(height);
     const total = stacked ? heights[0] + heights[1] : Math.max(...heights);
-    if (font <= 28 || total <= room) return { font, wrapped, heights };
+    const fits = { font, wrapped, heights: stacked ? heights : heights.map(() => total) };
+    if (total <= room) {
+      if (wrapped.every((list) => list.every((item) => item.length === 1))) return fits;
+      fallback ??= fits;
+    }
+    if (font <= 40 && fallback) return fallback;
+    if (font <= 28) return fits;
   }
 };
 
@@ -311,6 +319,25 @@ const say = (message) => {
   hiding = setTimeout(() => (status.textContent = ''), 3000);
 };
 
+// Earlier versions of the list, newest last. Typing has the browser's own undo, so it clears these.
+const history = [];
+const remember = () => {
+  history.push({ in: boxes.in.value, out: boxes.out.value, seed });
+  if (history.length > 50) history.shift();
+};
+const forget = () => (history.length = 0);
+const undo = () => {
+  const last = history.pop();
+  if (!last) return;
+  boxes.in.value = last.in;
+  boxes.out.value = last.out;
+  seed = last.seed;
+  update();
+  say('Undone');
+  // A disabled button drops focus, so pass it on.
+  if (!history.length) $('remix').focus({ preventScroll: true });
+};
+
 // Swaps a suggested idea for another. Anything the person wrote is left alone.
 const swap = (index) => {
   const { list, index: line } = spots[index];
@@ -318,10 +345,12 @@ const swap = (index) => {
   if (!IDEAS[list].includes(now[line])) return boxes[list].focus();
   const spare = IDEAS[list].filter((idea) => !now.includes(idea));
   if (!spare.length) return;
+  const old = now[line];
+  remember();
   now[line] = spare[Math.floor(Math.random() * spare.length)];
   boxes[list].value = now.join('\n');
   update();
-  say(`Swapped in: ${now[line]}`);
+  say(`Swapped “${old}” for “${now[line]}”`);
 };
 
 // Real buttons laid over the drawn items, for tapping, keyboards and screen readers.
@@ -367,6 +396,7 @@ const suggest = () => {
         chip.type = 'button';
         chip.textContent = `+ ${idea}`;
         chip.addEventListener('click', () => {
+          remember();
           boxes[list].value = [...lines(list), idea].join('\n');
           update();
           // The pressed chip is gone, so hand focus to what is left.
@@ -389,6 +419,7 @@ const update = () => {
   // Nothing to post yet, so nothing to download.
   const empty = !lines('in').length && !lines('out').length;
   $('download').disabled = $('share').disabled = empty;
+  $('undo').disabled = !history.length;
   save();
 };
 
@@ -405,6 +436,7 @@ const trim = (box) => {
 
 for (const box of Object.values(boxes)) {
   box.addEventListener('input', (event) => {
+    forget();
     if (!event.isComposing) trim(box);
     update();
   });
@@ -416,6 +448,7 @@ for (const box of Object.values(boxes)) {
 nameBox.addEventListener('input', update);
 document.querySelectorAll('input[name="format"]').forEach((input) => input.addEventListener('change', update));
 $('remix').addEventListener('click', () => {
+  remember();
   seed++;
   update();
   say('New look');
@@ -424,13 +457,21 @@ $('remix').addEventListener('click', () => {
   }
 });
 $('clear').addEventListener('click', () => {
-  // Ask first if this would throw away something the person wrote.
-  const own = ['in', 'out'].some((list) => lines(list).some((line) => !IDEAS[list].includes(line)));
-  if (own && !confirm('Clear both lists?')) return;
+  if (!lines('in').length && !lines('out').length) return;
+  remember();
   boxes.in.value = '';
   boxes.out.value = '';
   update();
   boxes.in.focus();
+  say('Cleared. Undo brings it back.');
+});
+$('undo').addEventListener('click', undo);
+// Cmd+Z or Ctrl+Z too, except in a text box, which undoes its own typing.
+document.addEventListener('keydown', (event) => {
+  if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key.toLowerCase() !== 'z') return;
+  if (event.target.matches('textarea, input[type="text"]') || !history.length) return;
+  event.preventDefault();
+  undo();
 });
 $('form').addEventListener('submit', (event) => event.preventDefault());
 $('more').addEventListener('click', () => {
