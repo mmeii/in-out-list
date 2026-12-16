@@ -20,7 +20,7 @@
     <link rel="icon" type="image/png" href="icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@700&family=DM+Sans:wght@500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="style.css" />
     <script src="app.js" defer></script>
   </head>
@@ -34,10 +34,14 @@
         <p>Tap an idea on the page to swap it, or write your own.</p>
       </header>
       <div class="stage">
+        <p id="borrowed" hidden><span id="borrowed-text"></span> <button type="button" id="restore">Get mine back</button></p>
         <div class="board">
           <canvas id="card" width="1080" height="1920" role="img"></canvas>
           <div id="taps" role="group" aria-label="Ideas on your list"></div>
         </div>
+        <fieldset id="themes">
+          <legend class="sr-only">Color theme</legend>
+        </fieldset>
         <div class="buttons">
           <button type="button" id="remix">✨ Remix</button>
           <button type="button" id="download" class="primary">Download</button>
@@ -49,10 +53,15 @@
           <label><input type="radio" name="format" value="post" /><span>Post 4:5</span></label>
           <button type="button" id="undo" disabled>↩ Undo</button>
         </fieldset>
-        <a class="jump" href="#form">Write your own ↓</a>
+        <a class="jump" href="#form">Pick a vibe or write your own ↓</a>
       </div>
 
       <form id="form" class="panel" aria-label="Edit your list">
+        <div class="vibes">
+          <span id="vibes-label">Start with a vibe</span>
+          <div id="packs" role="group" aria-labelledby="vibes-label"></div>
+        </div>
+
         <section data-list="in">
           <div class="row"><label for="in">in <span aria-hidden="true">♡</span></label><span class="count" id="in-count"></span></div>
           <textarea id="in" rows="6" aria-describedby="in-count how" placeholder="Type here, or tap a + idea"></textarea>
@@ -73,8 +82,8 @@
           <button type="button" id="more">More ideas</button>
           <button type="button" id="clear">Clear all</button>
         </div>
-        <button type="button" id="copy">🔗 Send this maker to a friend</button>
-        <p class="note" id="how">One idea per line, up to 8 a side. Saved only on your device.</p>
+        <button type="button" id="copy">🔗 Copy a “steal my list” link</button>
+        <p class="note" id="how">One idea per line, up to 8 a side. Saved on your device; a link you send carries your list.</p>
       </form>
     </main>
 

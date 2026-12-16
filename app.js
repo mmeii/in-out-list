@@ -1,4 +1,28 @@
-const IDEAS = {
+// One-tap starting points.
+const PACKS = {
+  'brain rot': {
+    in: ['Aura farming', 'Being delulu (on purpose)', 'Locking in', 'Sleepmaxxing', 'Touching grass'],
+    out: ['Saying 6-7', 'Mid effort', 'AI slop', 'Rage bait', 'Crashing out in the group chat'],
+  },
+  'soft life': {
+    in: ['Slow mornings', 'Cancelling plans guilt-free', 'Fresh sheets Sundays', 'Romanticizing errands', 'Main character walks'],
+    out: ['Hustle culture', 'Replying to emails at 11pm', 'Being low-key exhausted', 'Alarm before 7', 'Explaining myself'],
+  },
+  'gym era': {
+    in: ['Protein in everything', 'Leg day, willingly', 'Gym crush motivation', 'Walk and gossip', 'Water like it is my job'],
+    out: ['Skipping leg day', 'Ego lifting', 'Mogging strangers', 'Starting again Monday', 'Pre-workout at 8pm'],
+  },
+  'broke but cute': {
+    in: ['No-spend weekends', 'Library cards', 'Thrifted everything', 'Potluck dinners', 'Using the candle I saved'],
+    out: ['Add to cart therapy', '$9 iced coffee daily', 'Forgotten subscriptions', 'Delivery fees', 'Little treat every hour'],
+  },
+};
+// Newer, punchier ideas come first; the classics stay so saved lists can still be swapped.
+const FRESH = {
+  in: ['Aura farming', 'Locking in', 'Touching grass', 'Replying "omw" when I am omw', 'Being delulu (on purpose)'],
+  out: ['Saying 6-7', 'AI slop', 'Saying "omw" from bed', 'Mid effort', '"It\'s giving"'],
+};
+const CLASSICS = {
   in: [
     'Morning walks', 'Replying on time', 'Library cards', 'Cooking at home', 'Early nights',
     'Film photos', 'Calling instead of texting', 'Wearing what I own', 'Hobbies I am bad at',
@@ -12,22 +36,26 @@ const IDEAS = {
     'Apologizing for everything', 'Buying a new water bottle',
   ],
 };
+const IDEAS = Object.fromEntries(
+  ['in', 'out'].map((list) => [list, [...new Set([...FRESH[list], ...CLASSICS[list], ...Object.values(PACKS).flatMap((pack) => pack[list])])]]),
+);
 const MOST = 8; // lines per note, so the image stays readable
 const LONGEST = 40; // characters in a line
 const KEY = 'in-out-2027';
-const HAND = "'Caveat', cursive";
-const HEAD = "'Anton', Impact, sans-serif";
-const SANS = "'DM Sans', system-ui, sans-serif";
+const HAND = "'Bricolage Grotesque', sans-serif";
+const HEAD = "'Bricolage Grotesque', serif";
+const SANS = "'Bricolage Grotesque', sans-serif";
 const INK = '#2b2420';
 // What a first-time visitor sees, so nobody starts from a blank page.
 const EXAMPLE = { in: IDEAS.in.slice(0, 5).join('\n'), out: IDEAS.out.slice(0, 5).join('\n') };
 
-const PALETTES = [
-  { paper: '#e9dfc8', in: '#d8ecc4', out: '#ffc9d6', tape: '#f3e3a0', pop: ['#ff6b5e', '#ffc53d', '#6fa8ff'] },
-  { paper: '#f6d9df', in: '#fff3b8', out: '#cfe4ff', tape: '#ffffff', pop: ['#e8447a', '#ffb000', '#5b8def'] },
-  { paper: '#cfdcc3', in: '#fffaf0', out: '#ffd2b0', tape: '#f6c6cf', pop: ['#d9482b', '#ffd23f', '#7a5cd6'] },
-  { paper: '#c9d8f0', in: '#fdfbf3', out: '#e6d4ff', tape: '#ffe08a', pop: ['#ff5d8f', '#ffc53d', '#2fae86'] },
-  { paper: '#3a2b2f', in: '#ffe9ec', out: '#e4f5cf', tape: '#d9b98c', pop: ['#ff5a4e', '#ffcc33', '#78b7ff'], light: true },
+// Color themes: page, the two notes, their tape, label colors (ai, ao) and sticker colors.
+const THEMES = [
+  { name: 'Matcha', paper: '#e9e4cf', in: '#d6e6b8', out: '#fdf6e3', tape: '#f3e3a0', ai: '#4f7a2a', ao: '#b0522f', pop: ['#8fb85a', '#e8b54a', '#d9744f'] },
+  { name: 'Cherry cola', paper: '#7a1f2e', in: '#ffe3e6', out: '#fff4e2', tape: '#f2b8c0', ai: '#c2203f', ao: '#6b2a1f', pop: ['#ff5a6e', '#ffd1dc', '#ffb347'], light: true },
+  { name: 'Butter', paper: '#fbe9a6', in: '#fffdf3', out: '#d9e8fb', tape: '#ffffff', ai: '#c93d22', ao: '#2f5fc4', pop: ['#ff6b4a', '#4a86e8', '#ffb000'] },
+  { name: 'Blueberry milk', paper: '#c8d4f5', in: '#fdfbff', out: '#e7dcff', tape: '#ffe08a', ai: '#3d4fc4', ao: '#8a3fb5', pop: ['#ff7aa8', '#ffd04d', '#6c7cf0'] },
+  { name: 'After dark', paper: '#17151f', in: '#e4ffb0', out: '#ffc2dd', tape: '#8b84a8', ai: '#3f6b12', ao: '#b0175e', pop: ['#c6ff4a', '#ff6fb5', '#7ad7ff'], light: true },
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -43,7 +71,8 @@ const boxes = { in: $('in'), out: $('out') };
 const format = () => document.querySelector('input[name="format"]:checked').value;
 const lines = (list) => boxes[list].value.split('\n').map((line) => line.trim()).filter(Boolean);
 
-let seed = 0; // picks the colors, tilt and stickers
+let seed = 0; // picks the tilt and stickers
+let theme = 0; // picks the colors
 boxes.in.value = EXAMPLE.in;
 boxes.out.value = EXAMPLE.out;
 try {
@@ -52,14 +81,16 @@ try {
   boxes.in.value = String(saved.in ?? EXAMPLE.in);
   boxes.out.value = String(saved.out ?? EXAMPLE.out);
   seed = Number(saved.seed) || 0;
+  theme = THEMES[saved.theme] ? Number(saved.theme) : 0;
   if (saved.format === 'post') document.querySelector('input[value="post"]').checked = true;
 } catch {
   // Saved list is unreadable or storage is blocked: start fresh.
 }
 
 const save = () => {
+  if (borrowed) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ name: nameBox.value, in: boxes.in.value, out: boxes.out.value, seed, format: format() }));
+    localStorage.setItem(KEY, JSON.stringify({ name: nameBox.value, in: boxes.in.value, out: boxes.out.value, seed, theme, format: format() }));
   } catch {
     // Storage is blocked: the list still works, it just isn't remembered.
   }
@@ -185,18 +216,18 @@ const tape = (x, y, angle, color) => {
   ctx.restore();
 };
 
-const HEADING = 168; // room above a note's first item
+const HEADING = 172; // room above a note's first item
 const FOOT = 28;
 
 // The largest handwriting at which both notes fit.
 const fit = (items, width, room, stacked) => {
   // First choose a size that keeps every idea on one line. Very long ones may still wrap.
   let fallback;
-  for (let font = 66; ; font -= 2) {
-    ctx.font = `700 ${font}px ${HAND}`;
-    const wrapped = items.map((list) => list.map((item) => balance(item, width - 70)));
+  for (let font = 72; ; font -= 2) {
+    ctx.font = `500 ${font}px ${HAND}`;
+    const wrapped = items.map((list) => list.map((item) => balance(item, width - 120 - MARK)));
     // A note is never shorter than three lines, so a new list still looks like a note.
-    const height = (list) => HEADING + FOOT + Math.max(3 * font * 1.07, list.reduce((sum, item) => sum + item.length * font * 0.95 + font * 0.12, 0));
+    const height = (list) => HEADING + FOOT + Math.max(3 * font * 1.22, list.reduce((sum, item) => sum + item.length * font * 1.1 + font * 0.12, 0));
     const heights = wrapped.map(height);
     const total = stacked ? heights[0] + heights[1] : Math.max(...heights);
     const fits = { font, wrapped, heights: stacked ? heights : heights.map(() => total) };
@@ -204,32 +235,67 @@ const fit = (items, width, room, stacked) => {
       if (wrapped.every((list) => list.every((item) => item.length === 1))) return fits;
       fallback ??= fits;
     }
-    if (font <= 40 && fallback) return fallback;
+    // In a Story, big writing matters more than keeping a long idea on one line.
+    if (font <= (stacked ? 54 : 40) && fallback) return fallback;
     if (font <= 28) return fits;
   }
 };
 
+// A torn strip of paper, centred on the origin.
+const torn = (width, height) => {
+  const teeth = 26;
+  ctx.beginPath();
+  ctx.moveTo(-width / 2, -height / 2);
+  for (let i = 1; i <= teeth; i++) ctx.lineTo(-width / 2 + (width * i) / teeth, -height / 2 + (i % 2 ? 9 : 0) + (i % 3) * 2);
+  for (let i = 0; i <= teeth; i++) ctx.lineTo(width / 2 - (width * i) / teeth, height / 2 - (i % 2 ? 11 : 0) - (i % 5) * 1.5);
+  ctx.closePath();
+};
+
+const MARK = 58; // room for the heart or cross beside each idea
+
 const note = (list, { x, y, width, height, angle, font, wrapped, ghost }, colors) => {
+  const accent = list === 'in' ? colors.ai : colors.ao;
   ctx.save();
   ctx.translate(x + width / 2, y + height / 2);
   ctx.rotate(angle);
   ctx.shadowColor = 'rgba(40, 20, 10, 0.28)';
-  ctx.shadowBlur = 30;
-  ctx.shadowOffsetY = 16;
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 18;
+  torn(width, height);
   ctx.fillStyle = colors[list];
-  ctx.fillRect(-width / 2, -height / 2, width, height);
+  ctx.fill();
   ctx.shadowColor = 'transparent';
 
+  // The label.
+  const title = list === 'in' ? 'IN' : 'OUT';
   ctx.textAlign = 'center';
-  ctx.fillStyle = INK;
-  ctx.font = `100px ${HEAD}`;
-  ctx.fillText(list === 'in' ? 'IN  ♡' : 'OUT  ✗', 0, -height / 2 + 122);
-  ctx.font = `700 ${font}px ${HAND}`;
+  ctx.font = `800 84px ${HEAD}`;
+  const wide = ctx.measureText(title).width + 90;
+  ctx.save();
+  ctx.translate(0, -height / 2 + 92);
+  ctx.rotate(-0.03);
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.roundRect(-wide / 2, -60, wide, 116, 58);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(title, 0, 28);
+  ctx.restore();
+
+  // The ideas line up on the left, and the whole block sits in the middle.
+  ctx.font = `500 ${font}px ${HAND}`;
+  const left = -(Math.max(...wrapped.flat().map((line) => ctx.measureText(line).width)) + MARK) / 2;
   let top = -height / 2 + HEADING;
+  ctx.textAlign = 'left';
   wrapped.forEach((item, index) => {
-    const tall = item.length * font * 0.95 + font * 0.12;
+    const tall = item.length * font * 1.1 + font * 0.12;
     ctx.globalAlpha = ghost ? 0.38 : 1;
-    if (!(ghost && exporting)) item.forEach((line, i) => ctx.fillText(line, 0, top + font * 0.8 + i * font * 0.95));
+    if (!(ghost && exporting)) {
+      ctx.fillStyle = accent;
+      ctx.fillText(list === 'in' ? '♥' : '✗', left, top + font * 0.85);
+      ctx.fillStyle = INK;
+      item.forEach((line, i) => ctx.fillText(line, left + MARK, top + font * 0.85 + i * font * 1.1));
+    }
     ctx.globalAlpha = 1;
     spots.push({ list, index, matrix: ctx.getTransform(), left: -width / 2, top, width, height: tall });
     top += tall;
@@ -245,7 +311,7 @@ const draw = () => {
   if (canvas.height !== H) canvas.height = H;
   board.dataset.format = format();
   const random = dice();
-  const colors = PALETTES[seed % PALETTES.length];
+  const colors = THEMES[theme];
   const tilt = () => (0.018 + random() * 0.02);
   const ink = colors.light ? '#fff6ee' : INK;
   spots = [];
@@ -272,15 +338,15 @@ const draw = () => {
   ctx.restore();
   ctx.textAlign = 'center';
   ctx.fillStyle = ink;
-  ctx.font = `${story ? 300 : 220}px ${HEAD}`;
+  ctx.font = `800 ${story ? 300 : 220}px ${HEAD}`;
   ctx.fillText('2027', W / 2, head + (story ? 370 : 290));
 
   const ghosts = ['in', 'out'].map((list) => !lines(list).length);
   const items = ['in', 'out'].map((list, i) => (ghosts[i] ? GHOSTS[list] : lines(list).slice(0, MOST)));
-  const top = story ? 615 : 385;
-  const bottom = story ? 1725 : 1270;
-  const gap = story ? 54 : 0;
-  const width = story ? 780 : 494;
+  const top = story ? 595 : 380;
+  const bottom = story ? 1745 : 1275;
+  const gap = story ? 44 : 0;
+  const width = story ? 810 : 494;
   const { font, wrapped, heights } = fit(items, width, bottom - top - gap, story);
   const spare = bottom - top - gap - (story ? heights[0] + heights[1] : Math.max(...heights));
   const start = top + Math.max(spare, 0) / 2;
@@ -320,22 +386,29 @@ const say = (message) => {
 };
 
 // Earlier versions of the list, newest last. Typing has the browser's own undo, so it clears these.
-const history = [];
+const past = [];
+// A friend's list is not saved over yours until you change something.
+let borrowed = false;
 const remember = () => {
-  history.push({ in: boxes.in.value, out: boxes.out.value, seed });
-  if (history.length > 50) history.shift();
+  borrowed = false;
+  past.push({ in: boxes.in.value, out: boxes.out.value, seed, theme });
+  if (past.length > 50) past.shift();
 };
-const forget = () => (history.length = 0);
+const forget = () => {
+  borrowed = false;
+  past.length = 0;
+};
 const undo = () => {
-  const last = history.pop();
+  const last = past.pop();
   if (!last) return;
   boxes.in.value = last.in;
   boxes.out.value = last.out;
   seed = last.seed;
+  theme = last.theme;
   update();
   say('Undone');
   // A disabled button drops focus, so pass it on.
-  if (!history.length) $('remix').focus({ preventScroll: true });
+  if (!past.length) $('remix').focus({ preventScroll: true });
 };
 
 // Swaps a suggested idea for another. Anything the person wrote is left alone.
@@ -413,13 +486,14 @@ const suggest = () => {
 };
 
 const update = () => {
+  document.querySelector(`input[name="theme"][value="${theme}"]`).checked = true;
   suggest();
   draw();
   overlay();
   // Nothing to post yet, so nothing to download.
   const empty = !lines('in').length && !lines('out').length;
   $('download').disabled = $('share').disabled = empty;
-  $('undo').disabled = !history.length;
+  $('undo').disabled = !past.length;
   save();
 };
 
@@ -469,7 +543,7 @@ $('undo').addEventListener('click', undo);
 // Cmd+Z or Ctrl+Z too, except in a text box, which undoes its own typing.
 document.addEventListener('keydown', (event) => {
   if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key.toLowerCase() !== 'z') return;
-  if (event.target.matches('textarea, input[type="text"]') || !history.length) return;
+  if (event.target.matches('textarea, input[type="text"]') || !past.length) return;
   event.preventDefault();
   undo();
 });
@@ -514,15 +588,82 @@ $('download').addEventListener('click', async () => {
   say('Image downloaded');
 });
 
+// The list travels inside the link itself, after the #, so it never reaches a server.
+const pack = (data) =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unpack = (text) =>
+  JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
+
+const link = () => {
+  const base = location.origin + location.pathname;
+  const [first, second] = ['in', 'out'].map((list) => lines(list).slice(0, MOST));
+  if (!first.length && !second.length) return base;
+  return `${base}#list=${pack({ in: first, out: second, from: nameBox.value.trim(), theme })}`;
+};
+
 $('copy').addEventListener('click', async () => {
-  const url = 'https://inout.iammei.com/';
+  const url = link();
   try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ text: 'Steal my 2027 list', url });
     await navigator.clipboard.writeText(url);
-    say('Link copied');
-  } catch {
-    say(`Copy this link: ${url}`);
+    say('Link copied. Your friend can steal your list.');
+  } catch (error) {
+    if (error.name !== 'AbortError') say('Could not copy the link.');
   }
 });
+
+// Opening a friend's link puts their list on the page, ready to change.
+let mine;
+const steal = () => {
+  if (!location.hash.startsWith('#list=')) return;
+  let theirs;
+  try {
+    theirs = unpack(location.hash.slice(6));
+  } catch {
+    say('That link is broken, so here is your own list.');
+  }
+  // Drop it from the address, so a reload does not bring it back over later changes.
+  window.history.replaceState(null, '', location.pathname + location.search);
+  if (!theirs) return;
+  const clean = (list) => (Array.isArray(list) ? shorten(list.slice(0, MOST).map((item) => String(item).replace(/\s+/g, ' ')).join('\n')) : '');
+  mine = { in: boxes.in.value, out: boxes.out.value, theme };
+  remember();
+  boxes.in.value = clean(theirs.in);
+  boxes.out.value = clean(theirs.out);
+  borrowed = true;
+  if (THEMES[theirs.theme]) theme = Number(theirs.theme);
+  const from = characters(String(theirs.from ?? '')).slice(0, 20).join('');
+  $('borrowed-text').textContent = `You're stealing ${from ? `${from}’s` : 'a friend’s'} list. Change anything.`;
+  $('borrowed').hidden = false;
+  update();
+};
+$('restore').addEventListener('click', () => {
+  remember();
+  boxes.in.value = mine.in;
+  boxes.out.value = mine.out;
+  theme = mine.theme;
+  $('borrowed').hidden = true;
+  update();
+  $('remix').focus({ preventScroll: true });
+});
+addEventListener('hashchange', steal);
+
+// One tap fills both lists.
+$('packs').append(
+  ...Object.entries(PACKS).map(([name, lists]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.addEventListener('click', () => {
+      remember();
+      boxes.in.value = lists.in.join('\n');
+      boxes.out.value = lists.out.join('\n');
+      update();
+      say(`Loaded ${name}. Undo brings your list back.`);
+    });
+    return button;
+  }),
+);
 
 // Phones can hand the picture straight to a chat or photo library.
 const share = $('share');
@@ -541,7 +682,25 @@ if (navigator.canShare?.({ files: [new File([], 'x.png', { type: 'image/png' })]
   });
 }
 
+$('themes').append(
+  ...THEMES.map(({ name, paper, in: note }, i) => {
+    const label = document.createElement('label');
+    label.title = name;
+    label.innerHTML = `<input type="radio" name="theme" value="${i}" /><span></span>`;
+    label.firstChild.setAttribute('aria-label', name);
+    label.lastChild.style.background = `linear-gradient(135deg, ${paper} 50%, ${note} 50%)`;
+    label.firstChild.addEventListener('change', () => {
+      remember();
+      theme = i;
+      update();
+      say(name);
+    });
+    return label;
+  }),
+);
+
 update();
+steal();
 // Redraw once the web fonts arrive, including ones fetched later for other alphabets.
 const redraw = () => {
   draw();
@@ -550,5 +709,5 @@ const redraw = () => {
 document.fonts.addEventListener('loadingdone', redraw);
 wide.addEventListener('change', suggest);
 tall.addEventListener('change', suggest);
-Promise.all([`300px ${HEAD}`, `700 60px ${HAND}`, `700 34px ${SANS}`].map((font) => document.fonts.load(font)))
+Promise.all([`800 300px ${HEAD}`, `500 60px ${HAND}`, `700 34px ${SANS}`].map((font) => document.fonts.load(font)))
   .then(redraw, () => {});

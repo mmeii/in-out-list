@@ -8,7 +8,8 @@ What's in and what's out for 2027, as an image to download and share. A tiny exp
 
 - A scrapbook-style page drawn on canvas, saved as a PNG for Stories (1080×1920) or posts (1080×1350)
 - Opens on an example: tap an idea on the page to swap it, or write up to eight a side
-- Remix changes the colors, tilt and stickers, and a name is optional
+- Five color themes, and Remix for new stickers and tilt
+- One-tap vibe packs, undo, and a "steal my list" link that carries the list itself
 - Sharing through the Web Share API, which leads on phones
 - No accounts or backend: your list stays in your browser
 
