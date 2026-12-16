@@ -61,6 +61,8 @@ const THEMES = [
 const $ = (id) => document.getElementById(id);
 const canvas = $('card');
 const ctx = canvas.getContext('2d');
+// Older iPhones (before iOS 16) lack roundRect: square corners beat a blank page.
+if (!ctx.roundRect) ctx.roundRect = function (x, y, width, height) { this.rect(x, y, width, height); };
 const taps = $('taps');
 const board = canvas.parentElement;
 // Counts what people see as one character, so an emoji is never cut in half.
@@ -127,11 +129,15 @@ const wrap = (text, width) => {
   return out;
 };
 
+const longestWord = (text) => Math.max(...text.split(/\s+/).map((word) => ctx.measureText(word).width));
+
 // Wraps into lines of similar length, so a single word is never left dangling.
 const balance = (text, width) => {
   const count = wrap(text, width).length;
+  // Never narrower than the longest word, or it would be cut in two.
+  const least = Math.max(width / 2, longestWord(text));
   let narrow = width;
-  while (count > 1 && narrow > width / 2 && wrap(text, narrow - 8).length === count) narrow -= 8;
+  while (count > 1 && narrow - 8 >= least && wrap(text, narrow - 8).length === count) narrow -= 8;
   return wrap(text, narrow);
 };
 
@@ -231,13 +237,20 @@ const fit = (items, width, room, stacked) => {
     const heights = wrapped.map(height);
     const total = stacked ? heights[0] + heights[1] : Math.max(...heights);
     const fits = { font, wrapped, heights: stacked ? heights : heights.map(() => total) };
-    if (total <= room) {
+    // A word is only ever split if it is too long even at the smallest size.
+    // Text with no spaces (Chinese, say) is allowed to break, or it would shrink the whole list.
+    const room1 = width - 120 - MARK;
+    const whole = items.flat().every((item) => item.split(/\s+/).every((word) => {
+      const size = ctx.measureText(word).width;
+      return size <= room1 || (size * 40) / font > room1;
+    }));
+    if (total <= room && whole) {
       if (wrapped.every((list) => list.every((item) => item.length === 1))) return fits;
       fallback ??= fits;
     }
     // In a Story, big writing matters more than keeping a long idea on one line.
     if (font <= (stacked ? 54 : 40) && fallback) return fallback;
-    if (font <= 28) return fits;
+    if ((font <= 28 && total <= room) || font <= 16) return fits;
   }
 };
 
@@ -391,7 +404,7 @@ const past = [];
 let borrowed = false;
 const remember = () => {
   borrowed = false;
-  past.push({ in: boxes.in.value, out: boxes.out.value, seed, theme });
+  past.push({ in: boxes.in.value, out: boxes.out.value, seed, theme, visiting: !$('borrowed').hidden });
   if (past.length > 50) past.shift();
 };
 const forget = () => {
@@ -405,6 +418,7 @@ const undo = () => {
   boxes.out.value = last.out;
   seed = last.seed;
   theme = last.theme;
+  $('borrowed').hidden = !last.visiting;
   update();
   say('Undone');
   // A disabled button drops focus, so pass it on.
@@ -519,7 +533,11 @@ for (const box of Object.values(boxes)) {
     update();
   });
 }
-nameBox.addEventListener('input', update);
+nameBox.addEventListener('input', () => {
+  // Putting your name on it makes it yours, so it is saved.
+  borrowed = false;
+  update();
+});
 document.querySelectorAll('input[name="format"]').forEach((input) => input.addEventListener('change', update));
 $('remix').addEventListener('click', () => {
   remember();
@@ -543,7 +561,7 @@ $('undo').addEventListener('click', undo);
 // Cmd+Z or Ctrl+Z too, except in a text box, which undoes its own typing.
 document.addEventListener('keydown', (event) => {
   if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key.toLowerCase() !== 'z') return;
-  if (event.target.matches('textarea, input[type="text"]') || !past.length) return;
+  if (event.target.matches?.('textarea, input[type="text"]') || !past.length) return;
   event.preventDefault();
   undo();
 });
@@ -625,13 +643,15 @@ const steal = () => {
   // Drop it from the address, so a reload does not bring it back over later changes.
   window.history.replaceState(null, '', location.pathname + location.search);
   if (!theirs) return;
+  if (!Array.isArray(theirs.in) && !Array.isArray(theirs.out)) return say('That link is broken, so here is your own list.');
   const clean = (list) => (Array.isArray(list) ? shorten(list.slice(0, MOST).map((item) => String(item).replace(/\s+/g, ' ')).join('\n')) : '');
-  mine = { in: boxes.in.value, out: boxes.out.value, theme };
+  // A second friend's link must not replace the list to get back.
+  if ($('borrowed').hidden) mine = { in: boxes.in.value, out: boxes.out.value, theme };
   remember();
   boxes.in.value = clean(theirs.in);
   boxes.out.value = clean(theirs.out);
   borrowed = true;
-  if (THEMES[theirs.theme]) theme = Number(theirs.theme);
+  if (Number.isInteger(theirs.theme) && THEMES[theirs.theme]) theme = theirs.theme;
   const from = characters(String(theirs.from ?? '')).slice(0, 20).join('');
   $('borrowed-text').textContent = `You're stealing ${from ? `${from}’s` : 'a friend’s'} list. Change anything.`;
   $('borrowed').hidden = false;
