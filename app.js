@@ -33,6 +33,11 @@ const PALETTES = [
 const $ = (id) => document.getElementById(id);
 const canvas = $('card');
 const ctx = canvas.getContext('2d');
+const taps = $('taps');
+const board = canvas.parentElement;
+// Counts what people see as one character, so an emoji is never cut in half.
+const segmenter = window.Intl?.Segmenter && new Intl.Segmenter();
+const characters = (text) => (segmenter ? Array.from(segmenter.segment(text), (part) => part.segment) : Array.from(text));
 const nameBox = $('name');
 const boxes = { in: $('in'), out: $('out') };
 const format = () => document.querySelector('input[name="format"]:checked').value;
@@ -43,9 +48,9 @@ boxes.in.value = EXAMPLE.in;
 boxes.out.value = EXAMPLE.out;
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-  nameBox.value = saved.name ?? '';
-  boxes.in.value = saved.in ?? EXAMPLE.in;
-  boxes.out.value = saved.out ?? EXAMPLE.out;
+  nameBox.value = String(saved.name ?? '');
+  boxes.in.value = String(saved.in ?? EXAMPLE.in);
+  boxes.out.value = String(saved.out ?? EXAMPLE.out);
   seed = Number(saved.seed) || 0;
   if (saved.format === 'post') document.querySelector('input[value="post"]').checked = true;
 } catch {
@@ -79,7 +84,7 @@ const wrap = (text, width) => {
     }
     if (line) out.push(line);
     line = '';
-    for (const char of word) {
+    for (const char of characters(word)) {
       if (line && ctx.measureText(line + char).width > width) {
         out.push(line);
         line = '';
@@ -223,6 +228,7 @@ const draw = () => {
   const W = 1080;
   const H = story ? 1920 : 1350;
   if (canvas.height !== H) canvas.height = H;
+  board.dataset.format = format();
   const random = dice();
   const colors = PALETTES[seed % PALETTES.length];
   const tilt = () => (0.018 + random() * 0.02);
@@ -288,34 +294,51 @@ const draw = () => {
   canvas.setAttribute('aria-label', `Your 2027 list. In: ${spoken('in')}. Out: ${spoken('out')}.`);
 };
 
-// The item under a tap, allowing for the note's tilt.
-const hit = (event) => {
-  const frame = canvas.getBoundingClientRect();
-  const at = new DOMPoint(
-    ((event.clientX - frame.left) / frame.width) * canvas.width,
-    ((event.clientY - frame.top) / frame.height) * canvas.height,
-  );
-  return spots.find(({ matrix, left, top, width, height }) => {
-    const p = matrix.inverse().transformPoint(at);
-    return p.x >= left && p.x <= left + width && p.y >= top && p.y <= top + height;
-  });
+// A short message, shown on screen and read out by screen readers.
+let hiding;
+const say = (message) => {
+  const status = $('status');
+  status.textContent = message;
+  clearTimeout(hiding);
+  hiding = setTimeout(() => (status.textContent = ''), 3000);
 };
 
 // Swaps a suggested idea for another. Anything the person wrote is left alone.
-const swap = ({ list, index }) => {
+const swap = (index) => {
+  const { list, index: line } = spots[index];
   const now = lines(list);
-  if (!IDEAS[list].includes(now[index])) return boxes[list].focus();
+  if (!IDEAS[list].includes(now[line])) return boxes[list].focus();
   const spare = IDEAS[list].filter((idea) => !now.includes(idea));
   if (!spare.length) return;
-  now[index] = spare[Math.floor(Math.random() * spare.length)];
+  now[line] = spare[Math.floor(Math.random() * spare.length)];
   boxes[list].value = now.join('\n');
   update();
+  say(`Swapped in: ${now[line]}`);
 };
-canvas.addEventListener('click', (event) => {
-  const spot = hit(event);
-  if (spot) swap(spot);
-});
-canvas.addEventListener('pointermove', (event) => (canvas.style.cursor = hit(event) ? 'pointer' : 'default'));
+
+// Real buttons laid over the drawn items, for tapping, keyboards and screen readers.
+// They are reused between redraws, so focus stays where it is.
+const overlay = () => {
+  while (taps.children.length < spots.length) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const at = taps.children.length;
+    button.addEventListener('click', () => swap(at));
+    taps.append(button);
+  }
+  [...taps.children].forEach((button, i) => {
+    const spot = spots[i];
+    button.hidden = !spot;
+    if (!spot) return;
+    const { list, index, matrix, top, width, height } = spot;
+    const middle = matrix.transformPoint(new DOMPoint(0, top + height / 2));
+    button.style.cssText = `left:${(middle.x / canvas.width) * 100}%;top:${(middle.y / canvas.height) * 100}%;`
+      + `width:${(width / canvas.width) * 100}%;height:${(height / canvas.height) * 100}%;rotate:${Math.atan2(matrix.b, matrix.a)}rad`;
+    const text = lines(list)[index];
+    const where = list === 'in' ? 'In' : 'Out';
+    button.setAttribute('aria-label', IDEAS[list].includes(text) ? `${where}: ${text}. Swap for another idea` : `${where}: ${text}. Edit`);
+  });
+};
 
 let page = 0;
 const suggest = () => {
@@ -339,21 +362,19 @@ const suggest = () => {
         return chip;
       }),
     );
-    section.querySelector('.count').textContent =
-      taken.length > MOST ? `Only the first ${MOST} fit` : `${taken.length} of ${MOST}`;
+    const count = taken.length > MOST ? `Only the first ${MOST} fit` : `${taken.length} of ${MOST}`;
+    section.querySelector('.count').textContent = count;
   }
 };
 
 const update = () => {
   suggest();
   draw();
+  overlay();
   save();
 };
 
-// Counts what people see as one character, so an emoji is never cut in half.
-const segmenter = new Intl.Segmenter();
-const shorten = (text) =>
-  text.split('\n').map((line) => Array.from(segmenter.segment(line), (part) => part.segment).slice(0, LONGEST).join('')).join('\n');
+const shorten = (text) => text.split('\n').map((line) => characters(line).slice(0, LONGEST).join('')).join('\n');
 
 // Keeps each line short, without moving the cursor.
 const trim = (box) => {
@@ -379,6 +400,7 @@ document.querySelectorAll('input[name="format"]').forEach((input) => input.addEv
 $('remix').addEventListener('click', () => {
   seed++;
   update();
+  say('New look');
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     canvas.animate({ rotate: ['0deg', '-2deg', '1.5deg', '0deg'], scale: [1, 0.97, 1.01, 1] }, 320);
   }
@@ -406,12 +428,30 @@ const picture = () =>
     ),
   );
 
+// Browsers inside social apps often ignore downloads, so show the picture to press and hold.
+const inApp = /Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview|Line\//i.test(navigator.userAgent);
+
 $('download').addEventListener('click', async () => {
+  if (inApp) {
+    $('saved').src = canvas.toDataURL('image/png');
+    return $('save').showModal();
+  }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(await picture());
   link.download = '2027-in-and-out.png';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  say('Image downloaded');
+});
+
+$('copy').addEventListener('click', async () => {
+  const url = 'https://inout.iammei.com/';
+  try {
+    await navigator.clipboard.writeText(url);
+    say('Link copied');
+  } catch {
+    say(`Copy this link: ${url}`);
+  }
 });
 
 // Phones can hand the picture straight to a chat or photo library.
@@ -424,13 +464,19 @@ if (navigator.canShare?.({ files: [new File([], 'x.png', { type: 'image/png' })]
   share.addEventListener('click', async () => {
     try {
       await navigator.share({ files: [await picture()] });
-    } catch {
-      // Closed the share sheet.
+    } catch (error) {
+      // Closing the share sheet is fine; anything else needs another way out.
+      if (error.name !== 'AbortError') say('Sharing failed. Try Download instead.');
     }
   });
 }
 
 update();
-// Redraw once the web fonts arrive.
+// Redraw once the web fonts arrive, including ones fetched later for other alphabets.
+const redraw = () => {
+  draw();
+  overlay();
+};
+document.fonts.addEventListener('loadingdone', redraw);
 Promise.all([`300px ${HEAD}`, `700 60px ${HAND}`, `700 34px ${SANS}`].map((font) => document.fonts.load(font)))
-  .then(draw, () => {});
+  .then(redraw, () => {});

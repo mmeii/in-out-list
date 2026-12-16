@@ -13,6 +13,9 @@
     <meta property="og:image" content="https://inout.iammei.com/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="2027 ins and outs written on two taped notes" />
+    <meta name="theme-color" content="#e9dfc8" />
+    <link rel="apple-touch-icon" href="icon.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" href="icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -22,6 +25,7 @@
     <script src="app.js" defer></script>
   </head>
   <body>
+    <noscript><p class="noscript">This list maker needs JavaScript to draw your image.</p></noscript>
     <a class="back" href="https://iammei.com/">← More from Mei</a>
     <header>
       <h1>2027 ins <span>&amp;</span> outs</h1>
@@ -30,29 +34,33 @@
 
     <main>
       <div class="stage">
-        <canvas id="card" width="1080" height="1920" role="img"></canvas>
+        <div class="board">
+          <canvas id="card" width="1080" height="1920" role="img"></canvas>
+          <div id="taps" role="group" aria-label="Ideas on your list"></div>
+        </div>
         <div class="buttons">
           <button type="button" id="remix">✨ Remix</button>
-          <button type="button" id="share" class="primary" hidden>Share</button>
           <button type="button" id="download" class="primary">Download</button>
+          <button type="button" id="share" hidden>Share</button>
         </div>
         <fieldset>
           <legend class="sr-only">Image size</legend>
           <label><input type="radio" name="format" value="story" checked /><span>Story 9:16</span></label>
           <label><input type="radio" name="format" value="post" /><span>Post 4:5</span></label>
         </fieldset>
+        <a class="jump" href="#form">Write your own ↓</a>
       </div>
 
-      <form id="form" class="panel">
+      <form id="form" class="panel" aria-label="Edit your list">
         <section data-list="in">
-          <div class="row"><label for="in">in ♡</label><span class="count" aria-live="polite"></span></div>
-          <textarea id="in" rows="6" placeholder="One per line"></textarea>
+          <div class="row"><label for="in">in <span aria-hidden="true">♡</span></label><span class="count" id="in-count"></span></div>
+          <textarea id="in" rows="6" aria-describedby="in-count how" placeholder="One per line"></textarea>
           <div class="chips" role="group" aria-label="Ideas for In"></div>
         </section>
 
         <section data-list="out">
-          <div class="row"><label for="out">out ✗</label><span class="count" aria-live="polite"></span></div>
-          <textarea id="out" rows="6" placeholder="One per line"></textarea>
+          <div class="row"><label for="out">out <span aria-hidden="true">✗</span></label><span class="count" id="out-count"></span></div>
+          <textarea id="out" rows="6" aria-describedby="out-count how" placeholder="One per line"></textarea>
           <div class="chips" role="group" aria-label="Ideas for Out"></div>
         </section>
 
@@ -64,8 +72,16 @@
           <button type="button" id="more">More ideas</button>
           <button type="button" id="clear">Start blank</button>
         </div>
-        <p class="note">Saved only on your device.</p>
+        <button type="button" id="copy">🔗 Send this maker to a friend</button>
+        <p class="note" id="how">One idea per line, up to 8 a side. Saved only on your device.</p>
       </form>
     </main>
+
+    <p id="status" role="status"></p>
+    <dialog id="save" aria-labelledby="save-title">
+      <h2 id="save-title">Press and hold the picture to save it</h2>
+      <img id="saved" alt="Your 2027 in and out list" />
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
   </body>
 </html>
