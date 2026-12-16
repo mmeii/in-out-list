@@ -339,7 +339,7 @@ const draw = () => {
   }
 
   // Stories keep the top and bottom clear for the app's own buttons.
-  const head = story ? 200 : 40;
+  const head = story ? 150 : 30;
   const name = nameBox.value.trim();
   ctx.save();
   ctx.translate(W / 2, head + 70);
@@ -356,8 +356,8 @@ const draw = () => {
 
   const ghosts = ['in', 'out'].map((list) => !lines(list).length);
   const items = ['in', 'out'].map((list, i) => (ghosts[i] ? GHOSTS[list] : lines(list).slice(0, MOST)));
-  const top = story ? 595 : 380;
-  const bottom = story ? 1745 : 1275;
+  const top = story ? 620 : 405;
+  const bottom = story ? 1725 : 1255;
   const gap = story ? 44 : 0;
   const width = story ? 810 : 494;
   const { font, wrapped, heights } = fit(items, width, bottom - top - gap, story);
@@ -383,7 +383,7 @@ const draw = () => {
   ctx.textAlign = 'center';
   ctx.fillStyle = ink;
   ctx.font = `700 34px ${SANS}`;
-  ctx.fillText('make yours at inout.iammei.com', W / 2, H - (story ? 130 : 30));
+  ctx.fillText('make yours at inout.iammei.com', W / 2, H - (story ? 100 : 28));
 
   const spoken = (list) => lines(list).slice(0, MOST).join(', ') || 'nothing yet';
   canvas.setAttribute('aria-label', `Your 2027 list. In: ${spoken('in')}. Out: ${spoken('out')}.`);
@@ -421,7 +421,7 @@ const undo = () => {
   $('borrowed').hidden = !last.visiting;
   update();
   say('Undone');
-  // A disabled button drops focus, so pass it on.
+  // A hidden button drops focus, so pass it on.
   if (!past.length) $('remix').focus({ preventScroll: true });
 };
 
@@ -472,10 +472,10 @@ const suggest = () => {
     const section = document.querySelector(`[data-list="${list}"]`);
     const taken = lines(list);
     const spare = IDEAS[list].filter((idea) => !taken.includes(idea));
-    const start = spare.length ? (page * 4) % spare.length : 0;
+    const start = spare.length ? (page * 3) % spare.length : 0;
     // More ideas when a list is empty, or when there is room beside the image.
     // Short desktop windows get two, so the editor stays level with the image.
-    const many = wide.matches && !tall.matches ? 2 : !taken.length ? 6 : wide.matches ? 4 : 2;
+    const many = wide.matches && !tall.matches ? 2 : !taken.length ? 5 : 3;
     const shown = taken.length < MOST ? [...spare.slice(start), ...spare.slice(0, start)].slice(0, many) : [];
     section.querySelector('.chips').replaceChildren(
       ...shown.map((idea) => {
@@ -501,14 +501,22 @@ const suggest = () => {
 
 const update = () => {
   document.querySelector(`input[name="theme"][value="${theme}"]`).checked = true;
-  $('theme-name').textContent = THEMES[theme].name;
+  const look = THEMES[theme];
+  const root = document.documentElement.style;
+  root.setProperty('--page', look.paper);
+  root.setProperty('--page-ink', look.light ? '#fff6ee' : INK);
+  root.setProperty('--dots', look.light ? 'rgba(255, 255, 255, 0.14)' : 'rgba(70, 50, 30, 0.18)');
+  root.setProperty('--accent', look.light ? look.pop[2] : look.ao);
+  root.setProperty('--note-in', look.in);
+  root.setProperty('--note-out', look.out);
+  document.querySelector('meta[name="theme-color"]').content = look.paper;
   suggest();
   draw();
   overlay();
   // Nothing to post yet, so nothing to download.
   const empty = !lines('in').length && !lines('out').length;
   $('download').disabled = $('share').disabled = empty;
-  $('undo').disabled = !past.length;
+  $('undo').hidden = !past.length;
   save();
 };
 
@@ -721,6 +729,10 @@ $('themes').append(
     return label;
   }),
 );
+
+// Browsers may show a focus ring after a click on a color or size, so note how it was picked.
+document.addEventListener('pointerdown', () => document.body.classList.add('pointer'));
+document.addEventListener('keydown', () => document.body.classList.remove('pointer'));
 
 update();
 steal();

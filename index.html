@@ -38,11 +38,11 @@
         <div class="board">
           <canvas id="card" width="1080" height="1920" role="img"></canvas>
           <div id="taps" role="group" aria-label="Ideas on your list"></div>
+          <button type="button" id="undo" hidden>↩ Undo</button>
         </div>
         <fieldset id="themes">
           <legend class="sr-only">Color theme</legend>
         </fieldset>
-        <p id="theme-name" aria-hidden="true"></p>
         <div class="buttons">
           <button type="button" id="remix">✨ Remix</button>
           <button type="button" id="download" class="primary">Download</button>
@@ -52,7 +52,6 @@
           <legend class="sr-only">Image size</legend>
           <label><input type="radio" name="format" value="story" checked /><span>Story 9:16</span></label>
           <label><input type="radio" name="format" value="post" /><span>Post 4:5</span></label>
-          <button type="button" id="undo" disabled>↩ Undo</button>
         </fieldset>
         <a class="jump" href="#form">Pick a vibe or write your own ↓</a>
       </div>
