@@ -1,8 +1,8 @@
-# 2027 In and Out List
+# 2027 Ins and Outs List
 
 What's in and what's out for 2027, as an image to download and share. A tiny experiment from [iammei.com](https://iammei.com).
 
-**Try it:** https://inout.iammei.com/
+**Try it:** https://insandouts.iammei.com/
 
 ## What's in it
 

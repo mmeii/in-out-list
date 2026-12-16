@@ -383,7 +383,7 @@ const draw = () => {
   ctx.textAlign = 'center';
   ctx.fillStyle = ink;
   ctx.font = `700 34px ${SANS}`;
-  ctx.fillText('make yours at inout.iammei.com', W / 2, H - (story ? 100 : 28));
+  ctx.fillText('make yours at insandouts.iammei.com', W / 2, H - (story ? 100 : 28));
 
   const spoken = (list) => lines(list).slice(0, MOST).join(', ') || 'nothing yet';
   canvas.setAttribute('aria-label', `Your 2027 list. In: ${spoken('in')}. Out: ${spoken('out')}.`);
