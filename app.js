@@ -47,7 +47,9 @@ const HEAD = "'Bricolage Grotesque', serif";
 const SANS = "'Bricolage Grotesque', sans-serif";
 const INK = '#2b2420';
 // What a first-time visitor sees, so nobody starts from a blank page.
-const EXAMPLE = { in: IDEAS.in.slice(0, 5).join('\n'), out: IDEAS.out.slice(0, 5).join('\n') };
+const STARTERS = 3; // ideas a side, for a first visit or a vibe pack
+const first = (list, count = STARTERS) => list.slice(0, count).join('\n');
+const EXAMPLE = { in: first(IDEAS.in), out: first(IDEAS.out) };
 
 // Color themes: page, the two notes, their tape, label colors (ai, ao) and sticker colors.
 const THEMES = [
@@ -80,8 +82,10 @@ boxes.out.value = EXAMPLE.out;
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
   nameBox.value = String(saved.name ?? '');
-  boxes.in.value = String(saved.in ?? EXAMPLE.in);
-  boxes.out.value = String(saved.out ?? EXAMPLE.out);
+  // An untouched five-idea example from an earlier visit gets the shorter one.
+  const restored = (list) => (saved[list] === first(IDEAS[list], 5) ? EXAMPLE[list] : String(saved[list] ?? EXAMPLE[list]));
+  boxes.in.value = restored('in');
+  boxes.out.value = restored('out');
   seed = Number(saved.seed) || 0;
   theme = THEMES[saved.theme] ? Number(saved.theme) : 0;
   if (saved.format === 'post') document.querySelector('input[value="post"]').checked = true;
@@ -222,14 +226,15 @@ const tape = (x, y, angle, color) => {
   ctx.restore();
 };
 
-const HEADING = 172; // room above a note's first item
+const HEADING = 196; // room above a note's first item
 const FOOT = 28;
 
 // The largest handwriting at which both notes fit.
 const fit = (items, width, room, stacked) => {
   // First choose a size that keeps every idea on one line. Very long ones may still wrap.
   let fallback;
-  for (let font = 72; ; font -= 2) {
+  // Capped so short lists don't turn into shouting: notes side by side in a post are half as wide.
+  for (let font = stacked ? 66 : 50; ; font -= 2) {
     ctx.font = `500 ${font}px ${HAND}`;
     const wrapped = items.map((list) => list.map((item) => balance(item, width - 120 - MARK)));
     // A note is never shorter than three lines, so a new list still looks like a note.
@@ -264,7 +269,7 @@ const torn = (width, height) => {
   ctx.closePath();
 };
 
-const MARK = 58; // room for the heart or cross beside each idea
+const MARK = 72; // room for the heart or cross beside each idea
 
 const note = (list, { x, y, width, height, angle, font, wrapped, ghost }, colors) => {
   const accent = list === 'in' ? colors.ai : colors.ao;
@@ -285,7 +290,7 @@ const note = (list, { x, y, width, height, angle, font, wrapped, ghost }, colors
   ctx.font = `800 84px ${HEAD}`;
   const wide = ctx.measureText(title).width + 90;
   ctx.save();
-  ctx.translate(0, -height / 2 + 92);
+  ctx.translate(0, -height / 2 + 112);
   ctx.rotate(-0.03);
   ctx.fillStyle = accent;
   ctx.beginPath();
@@ -466,6 +471,20 @@ const overlay = () => {
 
 const wide = matchMedia('(min-width: 960px)');
 const tall = matchMedia('(min-height: 800px)');
+// Both boxes are as tall as the longer list, including lines that wrap on a narrow screen.
+const size = () => {
+  const both = Object.values(boxes);
+  const rows = Math.min(Math.max(3, ...both.map((box) => box.value.split('\n').length)), MOST);
+  both.forEach((box) => {
+    box.rows = rows;
+    box.style.minHeight = '';
+  });
+  // Beside the image the boxes stretch to fill, so only the stacked layout needs measuring.
+  if (wide.matches) return;
+  const tallest = Math.max(...both.map((box) => box.scrollHeight + box.offsetHeight - box.clientHeight));
+  both.forEach((box) => (box.style.minHeight = `${tallest}px`));
+};
+
 let page = 0;
 const suggest = () => {
   for (const list of ['in', 'out']) {
@@ -494,9 +513,8 @@ const suggest = () => {
     );
     const count = taken.length > MOST ? `Only the first ${MOST} fit` : `${taken.length} of ${MOST}`;
     section.querySelector('.count').textContent = count;
-    // Each box is as tall as its list, so there is no empty space to scroll past.
-    boxes[list].rows = Math.min(Math.max(boxes[list].value.split('\n').length, 3), MOST);
   }
+  size();
 };
 
 const update = () => {
@@ -687,8 +705,8 @@ $('packs').append(
     button.textContent = name;
     button.addEventListener('click', () => {
       remember();
-      boxes.in.value = lists.in.join('\n');
-      boxes.out.value = lists.out.join('\n');
+      boxes.in.value = first(lists.in);
+      boxes.out.value = first(lists.out);
       update();
       say(`Loaded ${name}. Undo brings your list back.`);
     });
@@ -744,5 +762,6 @@ const redraw = () => {
 document.fonts.addEventListener('loadingdone', redraw);
 wide.addEventListener('change', suggest);
 tall.addEventListener('change', suggest);
+addEventListener('resize', size);
 Promise.all([`800 300px ${HEAD}`, `500 60px ${HAND}`, `700 34px ${SANS}`].map((font) => document.fonts.load(font)))
   .then(redraw, () => {});

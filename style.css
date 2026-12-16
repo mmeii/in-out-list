@@ -37,12 +37,12 @@ html { scroll-behavior: smooth; }
 .row label { font: 800 1.7rem 'Bricolage Grotesque', Impact, sans-serif; text-transform: uppercase; }
 .field { font-weight: 700; }
 input[type='text'], textarea { display: block; width: 100%; padding: 10px 14px; font: 500 1rem/1.55 'Bricolage Grotesque', system-ui, sans-serif; color: inherit; border: 2px solid #86786a; border-radius: 6px; background: #f1eadb; }
-textarea { resize: vertical; }
+textarea { resize: none; }
 [data-list='in'] textarea { background: #e3f1d4; }
 [data-list='out'] textarea { background: #ffdde5; }
 .count, .note { font-size: 0.85rem; color: #6d6258; }
 .note { margin: -8px 0 0; text-align: center; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chips { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 6px; margin-top: 8px; }
 
 fieldset { display: flex; gap: 6px; margin: 0; padding: 0; border: 0; }
 fieldset label { cursor: pointer; }
@@ -100,9 +100,8 @@ dialog::backdrop { background: rgba(30, 20, 15, 0.75); }
   h1 { font-size: 3rem; }
   .stage { --tall: max(300px, 100svh - 232px); grid-column: 1; grid-row: 1 / 3; width: clamp(300px, var(--tall) * var(--ratio), 440px); }
   .board { --tall: max(300px, 100svh - 232px); width: 100%; }
-  .panel { grid-column: 2; grid-row: 2; align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto auto auto; width: 100%; gap: 16px; }
-  .panel section { display: flex; flex-direction: column; min-width: 0; }
-  .panel textarea { flex: 1; }
+  .panel { grid-column: 2; grid-row: 2; align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr auto auto auto auto; width: 100%; gap: 16px; }
+  .panel section { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; min-width: 0; }
   .panel .field, .panel .buttons { align-self: end; }
   .vibes, #copy, .note { grid-column: 1 / -1; }
   .jump { display: none; }
@@ -134,3 +133,6 @@ canvas { outline: 3px solid rgba(255, 255, 255, 0.75); box-shadow: 0 22px 50px r
 
 /* A mouse or finger needs no focus ring on the round choices; the keyboard still gets one. */
 .pointer fieldset input:focus-visible + span, .pointer #themes input:focus-visible + span { outline: none; }
+/* The heart and cross come from different fonts; keep them from nudging "in" and "out" out of line. */
+.row label { line-height: 2.4rem; }
+.row label span { line-height: 0; }
